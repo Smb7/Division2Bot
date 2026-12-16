@@ -14,8 +14,12 @@ _DATE = re.compile(r"^Date: (\d{4}-\d{2}-\d{2})$")
 _MISSION = re.compile(r"^- ([^:]+): (.+)$")
 _WEAPONS = re.compile(r"^- Weapons: (.+)$")
 _GEAR = re.compile(r"^- Gear: (.+)$")
+_BULLET = re.compile(r"^- (.+)$")
 _UPDATED = re.compile(r"^Last updated: (.+)$")
 _SOURCE = re.compile(r"^Source: (.+)$")
+_TALENT_HEADER = "Talent Schematics:"
+_ATTRIBUTE_HEADER = "Attribute Schematics:"
+_SCHEMATIC_BULLETS = 2
 
 
 @dataclass(frozen=True)
@@ -34,21 +38,27 @@ class Snapshot:
     updated: str
     source: str
     raw: str
+    talent_schematics: tuple[str, ...] = ()
+    attribute_schematics: tuple[str, ...] = ()
 
     def signature(self) -> tuple[object, ...]:
-        """Date, mission list, and vendor lines. That is what makes a new post."""
+        """Date, missions, vendor caches, and schematic lists. That is what makes a new post."""
         return (
             self.date,
             self.missions,
             self.weapon_cache,
             self.gear_cache,
+            self.talent_schematics,
+            self.attribute_schematics,
         )
 
 
 def parse_target_loot(text: str) -> Snapshot | None:
     """Return a snapshot, or None if the text is not the expected shape.
 
-    A bad or partial feed is not turned into a guessed rotation.
+    A bad or partial feed is not turned into a guessed rotation. The legacy
+    text and the current text with talent and attribute schematic sections
+    are both accepted.
     """
     if not text or len(text) > MAX_FEED_CHARS or "\x00" in text:
         return None
@@ -58,8 +68,14 @@ def parse_target_loot(text: str) -> Snapshot | None:
 
 
 def _parse_blocks(text: str, lines: list[str]) -> Snapshot | None:
-    """Parse the observed text shape. Extra or missing lines are rejected."""
-    if len(lines) != 17:
+    """Parse the legacy feed, or that feed plus the schematic sections.
+
+    Talent Schematics and Attribute Schematics are optional. A section that
+    is present has exactly two bullets and appears, talent then attribute,
+    between Vendor Caches and the footer. Any other extra or missing line is
+    rejected so a partial feed is not turned into a rotation.
+    """
+    if len(lines) < 17:
         return None
     if lines[0] != "Daily Escalation Target Loot":
         return None
@@ -87,19 +103,15 @@ def _parse_blocks(text: str, lines: list[str]) -> Snapshot | None:
         return None
     weapons = _WEAPONS.fullmatch(lines[12])
     gear = _GEAR.fullmatch(lines[13])
-    if weapons is None or gear is None or lines[14] != "":
+    if weapons is None or gear is None:
         return None
-    updated = _UPDATED.fullmatch(lines[15])
-    source = _SOURCE.fullmatch(lines[16])
-    if updated is None or source is None:
+    closing = _parse_closing(lines[14:])
+    if closing is None:
         return None
+    talent, attribute, updated_text, source_text = closing
     weapon_cache = weapons.group(1).strip()
     gear_cache = gear.group(1).strip()
-    updated_text = updated.group(1).strip()
-    source_text = source.group(1).strip()
-    if not all(
-        _plain_label(value) for value in (weapon_cache, gear_cache, updated_text, source_text)
-    ):
+    if not _plain_label(weapon_cache) or not _plain_label(gear_cache):
         return None
     return Snapshot(
         date=date_match.group(1),
@@ -110,7 +122,60 @@ def _parse_blocks(text: str, lines: list[str]) -> Snapshot | None:
         updated=updated_text,
         source=source_text,
         raw=text if text.endswith("\n") else f"{text}\n",
+        talent_schematics=talent,
+        attribute_schematics=attribute,
     )
+
+
+def _parse_closing(
+    tail: list[str],
+) -> tuple[tuple[str, ...], tuple[str, ...], str, str] | None:
+    """Parse the blank line after the gear cache through Source."""
+    if not tail or tail[0] != "":
+        return None
+    index = 1
+    talent: tuple[str, ...] = ()
+    attribute: tuple[str, ...] = ()
+    if index < len(tail) and tail[index] == _TALENT_HEADER:
+        read = _read_schematic(tail, index)
+        if read is None:
+            return None
+        talent, index = read
+    if index < len(tail) and tail[index] == _ATTRIBUTE_HEADER:
+        read = _read_schematic(tail, index)
+        if read is None:
+            return None
+        attribute, index = read
+    if index + 1 >= len(tail):
+        return None
+    updated = _UPDATED.fullmatch(tail[index])
+    source = _SOURCE.fullmatch(tail[index + 1])
+    if updated is None or source is None or index + 2 != len(tail):
+        return None
+    updated_text = updated.group(1).strip()
+    source_text = source.group(1).strip()
+    if not _plain_label(updated_text) or not _plain_label(source_text):
+        return None
+    return talent, attribute, updated_text, source_text
+
+
+def _read_schematic(lines: list[str], header_index: int) -> tuple[tuple[str, str], int] | None:
+    """Read a header, exactly two bullets, and the blank line after them."""
+    start = header_index + 1
+    if start + _SCHEMATIC_BULLETS >= len(lines):
+        return None
+    bullets: list[str] = []
+    for offset in range(_SCHEMATIC_BULLETS):
+        match = _BULLET.fullmatch(lines[start + offset])
+        if match is None:
+            return None
+        label = match.group(1).strip()
+        if not _plain_label(label):
+            return None
+        bullets.append(label)
+    if lines[start + _SCHEMATIC_BULLETS] != "":
+        return None
+    return (bullets[0], bullets[1]), start + _SCHEMATIC_BULLETS + 1
 
 
 def snapshot_changed(previous: Snapshot | None, current: Snapshot) -> bool:
@@ -148,10 +213,23 @@ def render_snapshot_text(snapshot: Snapshot) -> str:
         "Vendor Caches:",
         f"- Weapons: {snapshot.weapon_cache}",
         f"- Gear: {snapshot.gear_cache}",
-        "",
-        f"Last updated: {snapshot.updated}",
-        f"Source: {snapshot.source}",
     ]
+    for header, items in (
+        (_TALENT_HEADER, snapshot.talent_schematics),
+        (_ATTRIBUTE_HEADER, snapshot.attribute_schematics),
+    ):
+        if not items:
+            continue
+        lines.append("")
+        lines.append(header)
+        lines.extend(f"- {item}" for item in items)
+    lines.extend(
+        [
+            "",
+            f"Last updated: {snapshot.updated}",
+            f"Source: {snapshot.source}",
+        ]
+    )
     return "\n".join(lines) + "\n"
 
 

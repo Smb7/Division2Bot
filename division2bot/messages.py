@@ -106,11 +106,19 @@ def escalation_embed(snapshot: Snapshot, *, origin: str, note: str | None = None
         embed.add_field(name=_clip(item.mission, 256), value=_clip(item.loot), inline=False)
     embed.add_field(name="Prototype weapon cache", value=_clip(snapshot.weapon_cache), inline=True)
     embed.add_field(name="Prototype gear cache", value=_clip(snapshot.gear_cache), inline=True)
+    _add_schematics(embed, "Talent schematics", snapshot.talent_schematics)
+    _add_schematics(embed, "Attribute schematics", snapshot.attribute_schematics)
     footer = DATA_FOOTER
     if origin == "feed":
         footer = f"Rotation: ProtoTrack public text feed. {DATA_FOOTER}"
     embed.set_footer(text=_clip(footer, 2048))
     return embed
+
+
+def _add_schematics(embed: discord.Embed, name: str, items: tuple[str, ...]) -> None:
+    if not items:
+        return
+    embed.add_field(name=name, value=_clip("\n".join(items)), inline=False)
 
 
 def _talent_value(description: str) -> str:

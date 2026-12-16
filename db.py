@@ -119,6 +119,8 @@ def _dump(snapshot: Snapshot) -> str:
         "gear_cache": snapshot.gear_cache,
         "updated": snapshot.updated,
         "source": snapshot.source,
+        "talent_schematics": list(snapshot.talent_schematics),
+        "attribute_schematics": list(snapshot.attribute_schematics),
     }
     return json.dumps(payload, ensure_ascii=False)
 
@@ -138,7 +140,16 @@ def _snapshot_from_json(payload: str, raw: str) -> Snapshot:
         updated=str(data["updated"]),
         source=str(data["source"]),
         raw=raw,
+        talent_schematics=_name_tuple(data.get("talent_schematics")),
+        attribute_schematics=_name_tuple(data.get("attribute_schematics")),
     )
+
+
+def _name_tuple(value: object) -> tuple[str, ...]:
+    """Schematic lists were not stored before those feed sections existed."""
+    if not isinstance(value, list):
+        return ()
+    return tuple(str(item) for item in value)
 
 
 async def set_channel(

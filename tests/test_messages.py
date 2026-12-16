@@ -90,6 +90,8 @@ def test_escalation_embed_credits_the_feed_and_labels_an_override() -> None:
     )
     assert any(field.value == "Assault Rifles" for field in feed.fields)
     assert any(field.value == "Masks" for field in feed.fields)
+    assert all(field.name != "Talent schematics" for field in feed.fields)
+    assert all(field.name != "Attribute schematics" for field in feed.fields)
     assert "ProtoTrack" in (feed.footer.text or "")
     assert "08:00 UTC" in (feed.description or "") or "08:00 UTC" in (
         feed.description or ""
@@ -100,3 +102,26 @@ def test_escalation_embed_credits_the_feed_and_labels_an_override() -> None:
     assert override.description is not None
     assert "Admin override" in override.description
     assert "ProtoTrack" not in (override.footer.text or "")
+
+
+def test_escalation_embed_shows_schematics_from_the_live_feed() -> None:
+    text = (Path(__file__).resolve().parent / "fixtures" / "target-loot-2026-12-15.txt").read_text(
+        encoding="utf-8"
+    )
+    snapshot = parse_target_loot(text)
+    assert snapshot is not None
+    feed = escalation_embed(snapshot, origin="feed")
+    assert [field.name for field in feed.fields][-2:] == [
+        "Talent schematics",
+        "Attribute schematics",
+    ]
+    values = {field.name: field.value for field in feed.fields}
+    assert values["Talent schematics"] == (
+        "Submachine Gun Talent Schematic\nBackpack Talent Schematic"
+    )
+    assert values["Attribute schematics"] == (
+        "Advanced Gear Schematic\nExperimental Group B Schematic"
+    )
+    assert values["Prototype weapon cache"] == "LMGs"
+    assert values["Prototype gear cache"] == "Holsters"
+    assert "ProtoTrack" in (feed.footer.text or "")

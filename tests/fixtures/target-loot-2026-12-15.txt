@@ -1,0 +1,25 @@
+Daily Escalation Target Loot
+Date: 2026-12-15
+Rotation: Weekly Escalation Rotation
+
+Missions:
+- Pathway Park: Grupo Sombra S.A.
+- Camp White Oak: Ortiz: Reficere
+- Grand Washington Hotel: Empress International
+- Jefferson Trade Center: Core Strength
+- Federal Emergency Bunker: Backpack
+
+Vendor Caches:
+- Weapons: LMGs
+- Gear: Holsters
+
+Talent Schematics:
+- Submachine Gun Talent Schematic
+- Backpack Talent Schematic
+
+Attribute Schematics:
+- Advanced Gear Schematic
+- Experimental Group B Schematic
+
+Last updated: 2026-12-15 09:01
+Source: ProtoTrack.gg
