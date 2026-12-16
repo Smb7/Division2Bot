@@ -61,7 +61,7 @@ Slash commands, with autocomplete:
 - `/gear` — a named piece, a gear-set piece, or a named weapon: slot, brand or gear set, fixed talent, fixed attributes. A generic brand piece is returned only when that is the name you typed. If two pieces share a name, autocomplete includes the slot.
 - `/talent` — gear or weapon talent, plus the Perfect row when one exists. Slot or weapon types are shown when compatibility is not `N/A`.
 - `/exotic` — exotic weapon or gear, its talent, and its slot or weapon family.
-- `/escalation today` — the five missions, each mission's target loot, and both Prototype caches. Credits ProtoTrack when the text feed supplied the snapshot.
+- `/escalation today` — the five missions, each mission's target loot, and both Prototype caches. Talent and attribute schematics are included when the ProtoTrack text has those sections. Credits ProtoTrack when the text feed supplied the snapshot.
 - `/escalation set` — admin override when the feed is late or wrong. Requires Manage Channels or Administrator. The bot does not need Administrator. If a channel is set, that override is posted there.
 - `/escalation channel set` — post the morning loot in this channel, or pass a channel. `/escalation channel clear` turns the automatic post off.
 - `/escalation watch add` — watch a brand, gear set, gear slot, or weapon type. `remove`, `list`, and `clear` manage that list. A match is mentioned on the morning post. The bot does not DM.

@@ -103,8 +103,18 @@ def mention_content(user_ids: tuple[int, ...] | list[int]) -> str:
 
 
 def delivery_signature(snapshot: Snapshot) -> str:
+    """Identity of a morning post.
+
+    Snapshots with no schematic lines keep the previous signature, so a
+    delivery recorded before those sections existed still suppresses a repost.
+    """
     missions = "|".join(f"{item.mission}={item.loot}" for item in snapshot.missions)
-    return f"{snapshot.date}|{missions}|{snapshot.weapon_cache}|{snapshot.gear_cache}"
+    base = f"{snapshot.date}|{missions}|{snapshot.weapon_cache}|{snapshot.gear_cache}"
+    if not snapshot.talent_schematics and not snapshot.attribute_schematics:
+        return base
+    talents = "|".join(snapshot.talent_schematics)
+    attributes = "|".join(snapshot.attribute_schematics)
+    return f"{base}|{talents}|{attributes}"
 
 
 def should_deliver(previous_signature: str | None, snapshot: Snapshot) -> bool:
